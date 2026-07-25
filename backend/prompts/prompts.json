@@ -1,0 +1,39 @@
+{
+  "settings": {
+    "resolution": "8k",
+    "color_temperature": 4500,
+    "style": "ultra realistic, hi-tech, cinematic lighting"
+  },
+  "scenes": [
+    {
+      "id": "ext_evening",
+      "title": "Exterior evening",
+      "prompt_ru": "Фотореалистичный рендер 8K, современный трехэтажный дом 10×16 м в стиле хай‑тек; панорамное стекло, фасады — светло‑серый бетон и тёплое термодерево; перед домом прямоугольный бесшовный бассейн с деревянной палубой; парковка на 2 авто сзади частично видна; море на заднем плане; вечернее солнце, кинематографическая композиция, отражения в воде, color_temp=4500K",
+      "prompt_en": "8K photorealistic render, modern three-storey hi-tech house 10x16m; panoramic glass, light grey concrete and warm thermowood facades; front overflow pool with wooden deck; 2-car parking at rear partially visible; sea in background; golden hour, cinematic composition, reflections in pool, color_temperature=4500K"
+    },
+    {
+      "id": "top_view",
+      "title": "Top drone view",
+      "prompt_ru": "8K aerial architectural visualization, drone view 45°, участок 29×16 м; дом 10×16 м, бассейн, парковка, дорожки, озеленение; дневное освещение, color_temp=4500K",
+      "prompt_en": "8K aerial architectural visualization, drone 45deg, site 29x16m; house 10x16m, pool, parking, paths, landscaping; daytime lighting, color_temperature=4500K"
+    },
+    {
+      "id": "living",
+      "title": "Living room",
+      "prompt_ru": "8K интерьер гостиной двойной высоты, панорамные стекла с видом на море, минимализм, бетон и дерево, дизайнерская мебель, дневной свет, color_temp=4500K",
+      "prompt_en": "8K photorealistic interior, double-height living room, floor-to-ceiling glass with sea view, minimalism, concrete and wood, designer furniture, daylight, color_temperature=4500K"
+    },
+    {
+      "id": "bedroom",
+      "title": "Bedroom morning",
+      "prompt_ru": "8K спальня с панорамными окнами, бетон и дерево, мягкое утреннее освещение, нейтральная гамма, вид на море, color_temp=4500K",
+      "prompt_en": "8K photorealistic bedroom, panoramic windows, concrete and wood, soft morning light, neutral palette, sea view, color_temperature=4500K"
+    },
+    {
+      "id": "night_facade",
+      "title": "Night facade",
+      "prompt_ru": "8K ночной фасад, архитектурная подсветка, отражение в бассейне, тёплый внутренний свет, стеклянные стены, color_temp=4500K",
+      "prompt_en": "8K photorealistic night exterior, architectural lighting, reflection in pool, warm interior glow, glass walls, color_temperature=4500K"
+    }
+  ]
+}

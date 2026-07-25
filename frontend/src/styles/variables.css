@@ -1,0 +1,57 @@
+/* Sochi Premium Design Tokens */
+:root {
+  /* Backgrounds */
+  --bg-primary: #faf9f7;
+  --bg-secondary: #f0ede9;
+  --bg-card: #ffffff;
+  --bg-card-hover: #fafaf9;
+
+  /* Accent */
+  --accent-teal: #0d9488;
+  --accent-teal-hover: #0f766e;
+  --accent-sky: #0369a1;
+  --accent-sky-hover: #0284c7;
+
+  /* Text */
+  --text-primary: #1c1917;
+  --text-secondary: #57534e;
+  --text-muted: #78716c;
+
+  /* Borders */
+  --border-light: rgba(0, 0, 0, 0.06);
+  --border-medium: rgba(0, 0, 0, 0.1);
+
+  /* Shadows */
+  --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.1);
+
+  /* Spacing */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+
+  /* Radius */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  /* Fonts */
+  --font-heading: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+}
+
+/* Dark mode (optional) */
+[data-theme='dark'] {
+  --bg-primary: #1e1e24;
+  --bg-secondary: #25252c;
+  --bg-card: #2a2a32;
+  --bg-card-hover: #32323c;
+  --text-primary: #fafaf9;
+  --text-secondary: #a8a29e;
+  --text-muted: #78716c;
+  --border-light: rgba(255, 255, 255, 0.08);
+  --border-medium: rgba(255, 255, 255, 0.12);
+}

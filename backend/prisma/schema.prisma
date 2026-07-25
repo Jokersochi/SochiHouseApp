@@ -1,0 +1,99 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String            @id @default(cuid())
+  email            String            @unique
+  passwordHash     String?
+  name             String?
+  createdAt        DateTime          @default(now())
+  projects         Project[]
+  projectTemplates ProjectTemplate[]
+}
+
+model Project {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  payload    String   // JSON: plotW, plotH, houseW, houseH, floors, floorH, offs, style, materials, location, version, notes, images?
+  shareToken String?  @unique
+  shareViews Int      @default(0)
+  shareLastViewedAt DateTime?
+  shareCreatedAt DateTime?
+  firstFeedbackAt DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  comments   ProjectComment[]
+  decisions  ProjectDecision[]
+  revisions  ProjectRevision[]
+
+  @@index([userId])
+}
+
+model ProjectRevision {
+  id             String   @id @default(cuid())
+  projectId      String
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  revisionNumber Int
+  label          String?
+  payload        String
+  createdAt      DateTime @default(now())
+
+  @@unique([projectId, revisionNumber])
+  @@index([projectId, createdAt])
+}
+
+model ProjectComment {
+  id         String   @id @default(cuid())
+  projectId  String
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  authorName String?
+  body       String
+  createdAt  DateTime @default(now())
+  readAt     DateTime?
+  privacyAcceptedAt DateTime?
+  planX      Float?
+  planY      Float?
+
+  @@index([projectId, createdAt])
+  @@index([projectId, readAt])
+}
+
+model ProjectDecision {
+  id         String   @id @default(cuid())
+  projectId  String
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  decision   String
+  authorName String?
+  note       String?
+  createdAt  DateTime @default(now())
+  readAt     DateTime?
+  privacyAcceptedAt DateTime?
+
+  @@index([projectId, createdAt])
+  @@index([projectId, readAt])
+}
+
+model ProjectTemplate {
+  id       String   @id @default(cuid())
+  userId   String?
+  user     User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name     String
+  payload  String   // JSON same as Project
+  isPublic Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([isPublic])
+}
+
