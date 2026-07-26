@@ -87,6 +87,36 @@ function publicProjectPayload(serializedPayload: string): Record<string, unknown
   return shared
 }
 
+function parseSharedRevisionIds(value: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(value)
+    if (!Array.isArray(parsed)) return []
+    return [...new Set(parsed.filter((item): item is string => typeof item === 'string' && item.length > 0))].slice(0, 2)
+  } catch {
+    return []
+  }
+}
+
+async function resolveSharedRevision(
+  projectId: string,
+  serializedRevisionIds: string,
+  requestedRevisionId: string | undefined,
+): Promise<{ revisionId: string | null; revisionLabel: string } | null> {
+  if (!requestedRevisionId) {
+    return { revisionId: null, revisionLabel: 'Текущий вариант' }
+  }
+  if (!parseSharedRevisionIds(serializedRevisionIds).includes(requestedRevisionId)) return null
+  const revision = await prisma.projectRevision.findFirst({
+    where: { id: requestedRevisionId, projectId },
+    select: { id: true, revisionNumber: true, label: true },
+  })
+  if (!revision) return null
+  return {
+    revisionId: revision.id,
+    revisionLabel: `Версия ${revision.revisionNumber}${revision.label ? ` · ${revision.label}` : ''}`,
+  }
+}
+
 // Auth API (register/login public, /me requires auth)
 app.use('/api/auth', authRouter)
 
@@ -99,6 +129,25 @@ app.get('/api/projects/shared/:token', async (req: Request, res: Response) => {
       where: { shareToken: token },
     })
     if (!project) return res.status(404).json({ error: 'Project not found', code: 'NOT_FOUND' })
+    const sharedRevisionIds = parseSharedRevisionIds(project.sharedRevisionIds)
+    const revisionRows = sharedRevisionIds.length > 0
+      ? await prisma.projectRevision.findMany({
+        where: { projectId: project.id, id: { in: sharedRevisionIds } },
+        select: { id: true, revisionNumber: true, label: true, payload: true, createdAt: true },
+      })
+      : []
+    const revisionsById = new Map(revisionRows.map((revision) => [revision.id, revision]))
+    const sharedOptions = sharedRevisionIds.flatMap((revisionId) => {
+      const revision = revisionsById.get(revisionId)
+      if (!revision) return []
+      return [{
+        revisionId: revision.id,
+        revisionNumber: revision.revisionNumber,
+        label: revision.label,
+        payload: publicProjectPayload(revision.payload),
+        createdAt: revision.createdAt,
+      }]
+    })
     if (publicShareViewRateLimit(`${token}:${req.ip}`).allowed) {
       // A short-lived in-memory key prevents reloads from inflating metrics; no IP is persisted.
       prisma.project.update({
@@ -111,6 +160,7 @@ app.get('/api/projects/shared/:token', async (req: Request, res: Response) => {
       id: project.id,
       name: project.name,
       payload: publicProjectPayload(project.payload),
+      sharedOptions,
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
     })
@@ -135,8 +185,15 @@ app.post('/api/projects/shared/:token/comments', async (req: Request, res: Respo
   }
 
   try {
-    const project = await prisma.project.findFirst({ where: { shareToken: token }, select: { id: true } })
+    const project = await prisma.project.findFirst({
+      where: { shareToken: token },
+      select: { id: true, sharedRevisionIds: true },
+    })
     if (!project) return res.status(404).json({ error: 'Project not found', code: 'NOT_FOUND' })
+    const revision = await resolveSharedRevision(project.id, project.sharedRevisionIds, parsed.data.revisionId)
+    if (!revision) {
+      return res.status(400).json({ error: 'This concept option is not shared', code: 'REVISION_NOT_SHARED' })
+    }
 
     const comment = await prisma.$transaction(async (tx) => {
       const created = await tx.projectComment.create({
@@ -147,6 +204,8 @@ app.post('/api/projects/shared/:token/comments', async (req: Request, res: Respo
           privacyAcceptedAt: new Date(),
           planX: parsed.data.planPoint?.x ?? null,
           planY: parsed.data.planPoint?.y ?? null,
+          revisionId: revision.revisionId,
+          revisionLabel: revision.revisionLabel,
         },
       })
       await tx.project.updateMany({
@@ -162,6 +221,8 @@ app.post('/api/projects/shared/:token/comments', async (req: Request, res: Respo
       body: comment.body,
       createdAt: comment.createdAt,
       planPoint: comment.planX === null || comment.planY === null ? null : { x: comment.planX, y: comment.planY },
+      revisionId: comment.revisionId,
+      revisionLabel: comment.revisionLabel,
     })
   } catch (err) {
     console.error('POST /api/projects/shared/:token/comments', err)
@@ -184,8 +245,15 @@ app.post('/api/projects/shared/:token/decisions', async (req: Request, res: Resp
   }
 
   try {
-    const project = await prisma.project.findFirst({ where: { shareToken: token }, select: { id: true } })
+    const project = await prisma.project.findFirst({
+      where: { shareToken: token },
+      select: { id: true, sharedRevisionIds: true },
+    })
     if (!project) return res.status(404).json({ error: 'Project not found', code: 'NOT_FOUND' })
+    const revision = await resolveSharedRevision(project.id, project.sharedRevisionIds, parsed.data.revisionId)
+    if (!revision) {
+      return res.status(400).json({ error: 'This concept option is not shared', code: 'REVISION_NOT_SHARED' })
+    }
     const decision = await prisma.$transaction(async (tx) => {
       const created = await tx.projectDecision.create({
         data: {
@@ -194,6 +262,8 @@ app.post('/api/projects/shared/:token/decisions', async (req: Request, res: Resp
           authorName: parsed.data.authorName || null,
           note: parsed.data.note || null,
           privacyAcceptedAt: new Date(),
+          revisionId: revision.revisionId,
+          revisionLabel: revision.revisionLabel,
         },
       })
       await tx.project.updateMany({
@@ -203,7 +273,15 @@ app.post('/api/projects/shared/:token/decisions', async (req: Request, res: Resp
       return created
     })
     res.setHeader('Cache-Control', 'no-store')
-    res.status(201).json(decision)
+    res.status(201).json({
+      id: decision.id,
+      decision: decision.decision,
+      authorName: decision.authorName,
+      note: decision.note,
+      createdAt: decision.createdAt,
+      revisionId: decision.revisionId,
+      revisionLabel: decision.revisionLabel,
+    })
   } catch (err) {
     console.error('POST /api/projects/shared/:token/decisions', err)
     res.status(500).json({ error: 'Could not save decision', code: 'DECISION_CREATE_ERROR' })

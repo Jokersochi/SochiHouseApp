@@ -27,6 +27,7 @@ model Project {
   name       String
   payload    String   // JSON: plotW, plotH, houseW, houseH, floors, floorH, offs, style, materials, location, version, notes, images?
   shareToken String?  @unique
+  sharedRevisionIds String @default("[]")
   shareViews Int      @default(0)
   shareLastViewedAt DateTime?
   shareCreatedAt DateTime?
@@ -64,6 +65,8 @@ model ProjectComment {
   privacyAcceptedAt DateTime?
   planX      Float?
   planY      Float?
+  revisionId String?
+  revisionLabel String?
 
   @@index([projectId, createdAt])
   @@index([projectId, readAt])
@@ -79,6 +82,8 @@ model ProjectDecision {
   createdAt  DateTime @default(now())
   readAt     DateTime?
   privacyAcceptedAt DateTime?
+  revisionId String?
+  revisionLabel String?
 
   @@index([projectId, createdAt])
   @@index([projectId, readAt])

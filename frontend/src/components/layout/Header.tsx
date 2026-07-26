@@ -27,48 +27,20 @@ export function Header({ user, onLogout }: HeaderProps) {
         boxShadow: 'var(--shadow-sm)',
       }}
     >
-      <div
-        style={{
-          maxWidth: 1280,
-          margin: '0 auto',
-          padding: '12px 24px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 24,
-        }}
-      >
+      <div className="site-header-inner">
         <Link
           to="/"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            textDecoration: 'none',
-            color: 'var(--text-primary)',
-          }}
+          className="site-header-brand"
         >
-          <div
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 12,
-              background: 'var(--accent-teal)',
-              color: '#fff',
-              display: 'grid',
-              placeItems: 'center',
-              fontWeight: 700,
-              fontSize: 18,
-            }}
-          >
+          <div className="site-header-mark">
             S
           </div>
-          <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 600, fontSize: 18 }}>
+          <span className="site-header-name">
             Sochi House
           </span>
         </Link>
 
-        <nav style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <nav className="site-header-nav" aria-label="Основная навигация">
           <NavLink
             to="/quick"
             style={({ isActive }) => ({
@@ -113,7 +85,7 @@ export function Header({ user, onLogout }: HeaderProps) {
           </NavLink>
         </nav>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, position: 'relative' }}>
+        <div className="site-header-actions">
           {user ? (
             <>
               <button

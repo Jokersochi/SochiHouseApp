@@ -17,13 +17,23 @@ function medianHours(values) {
   return Math.round((median / 3_600_000) * 10) / 10
 }
 
+function hasSharedAlternatives(serializedIds) {
+  try {
+    const parsed = JSON.parse(serializedIds)
+    return Array.isArray(parsed) && parsed.some((value) => typeof value === 'string' && value.length > 0)
+  } catch {
+    return false
+  }
+}
+
 async function main() {
-  const [users, projects, decisionsByType] = await Promise.all([
+  const [users, projects, decisionsByType, alternativeComments, alternativeDecisions] = await Promise.all([
     prisma.user.count(),
     prisma.project.findMany({
       select: {
         createdAt: true,
         shareToken: true,
+        sharedRevisionIds: true,
         shareCreatedAt: true,
         shareViews: true,
         firstFeedbackAt: true,
@@ -34,6 +44,8 @@ async function main() {
       by: ['decision'],
       _count: { _all: true },
     }),
+    prisma.projectComment.count({ where: { revisionId: { not: null } } }),
+    prisma.projectDecision.count({ where: { revisionId: { not: null } } }),
   ])
 
   const totalProjects = projects.length
@@ -48,6 +60,7 @@ async function main() {
   const feedback = projects.filter((project) => project._count.comments > 0 || project._count.decisions > 0)
   const decided = projects.filter((project) => project._count.decisions > 0)
   const viewedWithFeedback = viewed.filter((project) => project._count.comments > 0 || project._count.decisions > 0)
+  const comparisonPublished = projects.filter((project) => hasSharedAlternatives(project.sharedRevisionIds))
 
   const timeToShare = projects
     .filter((project) => project.shareCreatedAt)
@@ -70,8 +83,11 @@ async function main() {
       feedbackProjects: feedback.length,
       viewedWithFeedbackProjects: viewedWithFeedback.length,
       decisionProjects: decided.length,
+      comparisonPublishedProjects: comparisonPublished.length,
       comments: projects.reduce((sum, project) => sum + project._count.comments, 0),
       decisions: projects.reduce((sum, project) => sum + project._count.decisions, 0),
+      alternativeComments,
+      alternativeDecisions,
       decisionResponses: decisions,
     },
     funnelPercent: {
@@ -79,6 +95,8 @@ async function main() {
       shareToView: percent(viewed.length, shared.length),
       viewedToFeedback: percent(viewedWithFeedback.length, viewed.length),
       feedbackToDecision: percent(decided.length, feedback.length),
+      sharedToComparisonPublished: percent(comparisonPublished.length, shared.length),
+      decisionsOnAlternative: percent(alternativeDecisions, projects.reduce((sum, project) => sum + project._count.decisions, 0)),
     },
     medianHours: {
       projectToShare: medianHours(timeToShare),

@@ -132,14 +132,36 @@ async function main() {
         payload: { plotW: 24, plotH: 30, houseW: 12, houseH: 10, notes: privateSentinel },
       }),
     }), 201)
+
+    await responseJson(await fetch(`${baseUrl}/api/projects/${project.id}`, {
+      method: 'PUT',
+      headers: ownerHeaders,
+      body: JSON.stringify({
+        name: 'Launch smoke project',
+        revisionLabel: 'Компактный дом',
+        payload: { plotW: 24, plotH: 30, houseW: 11, houseH: 10, floors: 2, notes: privateSentinel },
+      }),
+    }), 200)
+    const revisions = await responseJson(await fetch(`${baseUrl}/api/projects/${project.id}/revisions`, {
+      headers: ownerHeaders,
+    }), 200)
+    const sharedAlternative = revisions.find((revision) => revision.revisionNumber === 1)
+    assert.ok(sharedAlternative)
+
     const share = await responseJson(await fetch(`${baseUrl}/api/projects/${project.id}/share`, {
       method: 'PUT',
       headers: ownerHeaders,
+      body: JSON.stringify({ revisionIds: [sharedAlternative.id] }),
     }), 200)
 
     const publicProject = await responseJson(await fetch(`${baseUrl}/api/projects/shared/${share.shareToken}`), 200)
     assert.equal(Object.hasOwn(publicProject.payload, 'notes'), false)
     assert.equal(Object.hasOwn(publicProject, 'comments'), false)
+    assert.equal(publicProject.payload.houseW, 11)
+    assert.equal(publicProject.sharedOptions.length, 1)
+    assert.equal(publicProject.sharedOptions[0].revisionId, sharedAlternative.id)
+    assert.equal(publicProject.sharedOptions[0].payload.houseW, 12)
+    assert.equal(Object.hasOwn(publicProject.sharedOptions[0].payload, 'notes'), false)
 
     const rejectedFeedback = await fetch(`${baseUrl}/api/projects/shared/${share.shareToken}/comments`, {
       method: 'POST',
@@ -148,6 +170,17 @@ async function main() {
     })
     assert.equal(rejectedFeedback.status, 400)
 
+    const rejectedUnsharedRevision = await fetch(`${baseUrl}/api/projects/shared/${share.shareToken}/comments`, {
+      method: 'POST',
+      headers: jsonHeaders,
+      body: JSON.stringify({
+        body: 'Feedback for a hidden option',
+        revisionId: 'not-a-shared-revision',
+        privacyAccepted: true,
+      }),
+    })
+    assert.equal(rejectedUnsharedRevision.status, 400)
+
     await responseJson(await fetch(`${baseUrl}/api/projects/shared/${share.shareToken}/comments`, {
       method: 'POST',
       headers: jsonHeaders,
@@ -155,13 +188,19 @@ async function main() {
         authorName: privateSentinel,
         body: `Move the entrance ${privateSentinel}`,
         planPoint: { x: 22.5, y: 76.1 },
+        revisionId: sharedAlternative.id,
         privacyAccepted: true,
       }),
     }), 201)
     await responseJson(await fetch(`${baseUrl}/api/projects/shared/${share.shareToken}/decisions`, {
       method: 'POST',
       headers: jsonHeaders,
-      body: JSON.stringify({ decision: 'needs_revision', note: privateSentinel, privacyAccepted: true }),
+      body: JSON.stringify({
+        decision: 'needs_revision',
+        note: privateSentinel,
+        revisionId: sharedAlternative.id,
+        privacyAccepted: true,
+      }),
     }), 201)
 
     const projectsBeforeRead = await responseJson(await fetch(`${baseUrl}/api/projects`, { headers: ownerHeaders }), 200)
@@ -173,6 +212,9 @@ async function main() {
     }), 200)
     assert.equal(feedback.newlyReadCount, 2)
     assert.deepEqual(feedback.comments[0].planPoint, { x: 22.5, y: 76.1 })
+    assert.equal(feedback.comments[0].revisionId, sharedAlternative.id)
+    assert.match(feedback.comments[0].revisionLabel, /Версия 1/)
+    assert.equal(feedback.decisions[0].revisionId, sharedAlternative.id)
     assert.equal(JSON.stringify(feedback).includes('privacyAcceptedAt'), false)
 
     const projectsAfterRead = await responseJson(await fetch(`${baseUrl}/api/projects`, { headers: ownerHeaders }), 200)
@@ -207,6 +249,7 @@ async function main() {
         'registration',
         'project',
         'public payload filtering',
+        'share-safe concept comparison',
         'privacy acknowledgement',
         'plan-anchored feedback',
         'unread inbox',

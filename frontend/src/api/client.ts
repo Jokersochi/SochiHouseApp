@@ -19,6 +19,8 @@ export interface SharedProjectComment {
   body: string
   createdAt: string
   planPoint?: { x: number; y: number } | null
+  revisionId?: string | null
+  revisionLabel?: string | null
 }
 
 export interface ProjectDecision {
@@ -27,6 +29,8 @@ export interface ProjectDecision {
   authorName: string | null
   note: string | null
   createdAt: string
+  revisionId?: string | null
+  revisionLabel?: string | null
 }
 
 export interface ProjectFeedback {
@@ -39,6 +43,14 @@ export interface ProjectRevisionSummary {
   id: string
   revisionNumber: number
   label: string | null
+  createdAt: string
+}
+
+export interface SharedProjectOption {
+  revisionId: string
+  revisionNumber: number
+  label: string | null
+  payload: Record<string, unknown>
   createdAt: string
 }
 
@@ -55,6 +67,8 @@ export interface ProjectFull {
   payload: Record<string, unknown>
   comments?: SharedProjectComment[]
   shareToken?: string | null
+  sharedRevisionIds?: string[]
+  sharedOptions?: SharedProjectOption[]
   shareViews?: number
   shareLastViewedAt?: string | null
   commentsCount?: number
@@ -280,7 +294,7 @@ export async function restoreProjectRevision(id: string, revisionId: string, aut
 
 export async function createSharedProjectComment(
   token: string,
-  data: { authorName?: string; body: string; planPoint?: { x: number; y: number }; privacyAccepted: true },
+  data: { authorName?: string; body: string; planPoint?: { x: number; y: number }; revisionId?: string; privacyAccepted: true },
 ): Promise<SharedProjectComment> {
   const base = getBaseUrl()
   const url = base ? `${base}/api/projects/shared/${token}/comments` : `/api/projects/shared/${token}/comments`
@@ -301,7 +315,7 @@ export async function createSharedProjectComment(
 
 export async function createSharedProjectDecision(
   token: string,
-  data: { decision: 'approved' | 'needs_revision'; authorName?: string; note?: string; privacyAccepted: true },
+  data: { decision: 'approved' | 'needs_revision'; authorName?: string; note?: string; revisionId?: string; privacyAccepted: true },
 ): Promise<ProjectDecision> {
   const base = getBaseUrl()
   const url = base ? `${base}/api/projects/shared/${token}/decisions` : `/api/projects/shared/${token}/decisions`
@@ -319,10 +333,14 @@ export async function createSharedProjectDecision(
   return res.json()
 }
 
-export async function createShareLink(id: string, auth: AuthCredentials): Promise<{ shareToken: string; url: string }> {
+export async function createShareLink(
+  id: string,
+  auth: AuthCredentials,
+  revisionIds: string[] = [],
+): Promise<{ shareToken: string; url: string; revisionIds: string[] }> {
   const base = getBaseUrl()
   const url = base ? `${base}/api/projects/${id}/share` : `/api/projects/${id}/share`
-  const res = await fetchWithAuth(url, { method: 'PUT' }, auth)
+  const res = await fetchWithAuth(url, { method: 'PUT', body: JSON.stringify({ revisionIds }) }, auth)
   if (res.status === 401) throw new Error('AUTH_REQUIRED')
   if (res.status === 404) throw new Error('Project not found')
   if (!res.ok) throw new Error(`Failed to create share link: ${res.status}`)

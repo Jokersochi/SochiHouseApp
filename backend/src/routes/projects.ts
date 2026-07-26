@@ -8,6 +8,16 @@ function getRouteParam(value: string | string[] | undefined): string | undefined
   return Array.isArray(value) ? value[0] : value
 }
 
+function parseSharedRevisionIds(value: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(value)
+    if (!Array.isArray(parsed)) return []
+    return [...new Set(parsed.filter((item): item is string => typeof item === 'string' && item.length > 0))].slice(0, 2)
+  } catch {
+    return []
+  }
+}
+
 /** GET /api/projects — список проектов текущего пользователя */
 router.get('/', async (req: Request, res: Response) => {
   const userId = req.userId
@@ -85,6 +95,7 @@ router.get('/:id', async (req: Request, res: Response) => {
       name: project.name,
       payload: JSON.parse(project.payload),
       shareToken: project.shareToken,
+      sharedRevisionIds: parseSharedRevisionIds(project.sharedRevisionIds),
       shareViews: project.shareViews,
       shareLastViewedAt: project.shareLastViewedAt,
       commentsCount,
@@ -116,8 +127,8 @@ router.get('/:id/feedback', async (req: Request, res: Response) => {
       prisma.projectDecision.updateMany({ where: { projectId: id, readAt: null }, data: { readAt: viewedAt } }),
     ])
     const [comments, decisions] = await Promise.all([
-      prisma.projectComment.findMany({ where: { projectId: id }, orderBy: { createdAt: 'desc' }, select: { id: true, authorName: true, body: true, createdAt: true, planX: true, planY: true } }),
-      prisma.projectDecision.findMany({ where: { projectId: id }, orderBy: { createdAt: 'desc' }, select: { id: true, decision: true, authorName: true, note: true, createdAt: true } }),
+      prisma.projectComment.findMany({ where: { projectId: id }, orderBy: { createdAt: 'desc' }, select: { id: true, authorName: true, body: true, createdAt: true, planX: true, planY: true, revisionId: true, revisionLabel: true } }),
+      prisma.projectDecision.findMany({ where: { projectId: id }, orderBy: { createdAt: 'desc' }, select: { id: true, decision: true, authorName: true, note: true, createdAt: true, revisionId: true, revisionLabel: true } }),
     ])
     res.json({
       comments: comments.map(({ planX, planY, ...comment }) => ({
@@ -147,7 +158,7 @@ router.get('/:id/comments', async (req: Request, res: Response) => {
     const comments = await prisma.projectComment.findMany({
       where: { projectId: id },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, authorName: true, body: true, createdAt: true, planX: true, planY: true },
+      select: { id: true, authorName: true, body: true, createdAt: true, planX: true, planY: true, revisionId: true, revisionLabel: true },
     })
     res.json(comments.map(({ planX, planY, ...comment }) => ({
       ...comment,
@@ -216,6 +227,7 @@ router.post('/:id/revisions/:revisionId/restore', async (req: Request, res: Resp
       name: restored.name,
       payload: JSON.parse(restored.payload),
       shareToken: restored.shareToken,
+      sharedRevisionIds: parseSharedRevisionIds(restored.sharedRevisionIds),
       shareViews: restored.shareViews,
       shareLastViewedAt: restored.shareLastViewedAt,
       commentsCount: await prisma.projectComment.count({ where: { projectId: id } }),
@@ -259,6 +271,7 @@ router.post('/', async (req: Request, res: Response) => {
       id: project.id,
       name: project.name,
       payload: payloadObj,
+      sharedRevisionIds: [],
       shareViews: project.shareViews,
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
@@ -282,14 +295,35 @@ router.put('/:id/share', async (req: Request, res: Response) => {
     const existing = await prisma.project.findFirst({ where: { id, userId } })
     if (!existing) return res.status(404).json({ error: 'Project not found', code: 'NOT_FOUND' })
 
-    const shareToken = existing.shareToken || randomBytes(32).toString('base64url')
-    if (!existing.shareToken) {
-      await prisma.project.update({
-        where: { id },
-        data: { shareToken, shareCreatedAt: existing.shareCreatedAt || new Date() },
-      })
+    const revisionIdsValue: unknown = req.body?.revisionIds
+    if (revisionIdsValue !== undefined && !Array.isArray(revisionIdsValue)) {
+      return res.status(400).json({ error: 'revisionIds must be an array', code: 'VALIDATION_ERROR' })
     }
-    res.json({ shareToken, url: `/share/${shareToken}` })
+    const revisionIds = revisionIdsValue === undefined
+      ? parseSharedRevisionIds(existing.sharedRevisionIds)
+      : [...new Set(revisionIdsValue)]
+    if (revisionIds.length > 2 || revisionIds.some((revisionId) => typeof revisionId !== 'string' || revisionId.length === 0 || revisionId.length > 100)) {
+      return res.status(400).json({ error: 'Choose up to two valid revision ids', code: 'VALIDATION_ERROR' })
+    }
+    if (revisionIds.length > 0) {
+      const matchingRevisionCount = await prisma.projectRevision.count({
+        where: { projectId: id, id: { in: revisionIds as string[] } },
+      })
+      if (matchingRevisionCount !== revisionIds.length) {
+        return res.status(400).json({ error: 'A selected revision does not belong to this project', code: 'REVISION_NOT_FOUND' })
+      }
+    }
+
+    const shareToken = existing.shareToken || randomBytes(32).toString('base64url')
+    await prisma.project.update({
+      where: { id },
+      data: {
+        shareToken,
+        shareCreatedAt: existing.shareCreatedAt || new Date(),
+        sharedRevisionIds: JSON.stringify(revisionIds),
+      },
+    })
+    res.json({ shareToken, url: `/share/${shareToken}`, revisionIds })
   } catch (err) {
     console.error('PUT /api/projects/:id/share', err)
     res.status(500).json({ error: 'Failed to create share link', code: 'SHARE_ERROR' })
@@ -363,6 +397,7 @@ router.put('/:id', async (req: Request, res: Response) => {
       id: project.id,
       name: project.name,
       payload: JSON.parse(project.payload),
+      sharedRevisionIds: parseSharedRevisionIds(project.sharedRevisionIds),
       shareViews: project.shareViews,
       shareLastViewedAt: project.shareLastViewedAt,
       commentsCount: await prisma.projectComment.count({ where: { projectId: project.id } }),

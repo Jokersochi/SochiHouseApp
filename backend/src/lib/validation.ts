@@ -26,6 +26,7 @@ export const shareCommentSchema = z.object({
   authorName: z.string().trim().max(80, 'Name is too long').optional(),
   body: z.string().trim().min(2, 'Comment is too short').max(1000, 'Comment is too long'),
   privacyAccepted: z.literal(true),
+  revisionId: z.string().trim().min(1).max(100, 'Revision id is too long').optional(),
   planPoint: z.object({
     x: z.number().min(0, 'Plan point X must be at least 0').max(100, 'Plan point X must be at most 100'),
     y: z.number().min(0, 'Plan point Y must be at least 0').max(100, 'Plan point Y must be at most 100'),
@@ -37,4 +38,5 @@ export const shareDecisionSchema = z.object({
   authorName: z.string().trim().max(80, 'Name is too long').optional(),
   note: z.string().trim().max(1000, 'Decision note is too long').optional(),
   privacyAccepted: z.literal(true),
+  revisionId: z.string().trim().min(1).max(100, 'Revision id is too long').optional(),
 })

@@ -130,6 +130,7 @@ export function DesignStudio() {
   const [saveLoadError, setSaveLoadError] = useState<string | null>(null)
   const [saveLoadNotice, setSaveLoadNotice] = useState<string | null>(null)
   const [shareUrl, setShareUrl] = useState<string | null>(null)
+  const [sharedRevisionIds, setSharedRevisionIds] = useState<string[]>([])
   const [revisions, setRevisions] = useState<ProjectRevisionSummary[]>([])
   const [revisionsLoading, setRevisionsLoading] = useState(false)
   const [restoringRevisionId, setRestoringRevisionId] = useState<string | null>(null)
@@ -611,6 +612,7 @@ export function DesignStudio() {
       }
       applyProjectPayload(proj.payload)
       setShareUrl(proj.shareToken ? new URL(`/share/${proj.shareToken}`, window.location.origin).toString() : null)
+      setSharedRevisionIds(proj.sharedRevisionIds || [])
       await Promise.all([refreshRevisions(projectId), refreshClientFeedback(projectId)])
     } catch (e) {
       setSaveLoadError((e as Error).message)
@@ -620,6 +622,7 @@ export function DesignStudio() {
   const handleSelectProject = (id: string) => {
     setProjectId(id === '' ? null : id)
     setShareUrl(null)
+    setSharedRevisionIds([])
     setRevisions([])
     setClientComments([])
     setClientDecisions([])
@@ -634,6 +637,7 @@ export function DesignStudio() {
       const restored = await restoreProjectRevision(projectId, revision.id, auth)
       applyProjectPayload(restored.payload)
       setShareUrl(restored.shareToken ? new URL(`/share/${restored.shareToken}`, window.location.origin).toString() : null)
+      setSharedRevisionIds(restored.sharedRevisionIds || [])
       await Promise.all([refreshRevisions(projectId), refreshClientFeedback(projectId), fetchProjectsListCb()])
       setSaveLoadNotice(`Восстановлена версия ${revision.revisionNumber}. Предыдущий эскиз сохранён как контрольная точка.`)
     } catch (error) {
@@ -650,9 +654,13 @@ export function DesignStudio() {
     }
     setSaveLoadError(null)
     try {
-      const { shareToken } = await createShareLink(projectId, auth)
+      const { shareToken, revisionIds } = await createShareLink(projectId, auth, sharedRevisionIds)
       const url = new URL(`/share/${shareToken}`, window.location.origin).toString()
       setShareUrl(url)
+      setSharedRevisionIds(revisionIds)
+      setSaveLoadNotice(revisionIds.length > 0
+        ? `Клиентская ссылка обновлена: опубликован текущий вариант и ${revisionIds.length} вариант(а) для сравнения.`
+        : 'Клиентская ссылка обновлена: опубликован текущий вариант.')
       try {
         await navigator.clipboard?.writeText(url)
       } catch {
@@ -661,6 +669,18 @@ export function DesignStudio() {
     } catch (e) {
       setSaveLoadError((e as Error).message)
     }
+  }
+
+  const toggleSharedRevision = (revisionId: string) => {
+    setSaveLoadError(null)
+    setSharedRevisionIds((selected) => {
+      if (selected.includes(revisionId)) return selected.filter((id) => id !== revisionId)
+      if (selected.length >= 2) {
+        setSaveLoadError('Для ясного решения можно сравнить текущий вариант максимум с двумя версиями.')
+        return selected
+      }
+      return [...selected, revisionId]
+    })
   }
 
   const handleRevokeShareLink = async () => {
@@ -886,10 +906,21 @@ export function DesignStudio() {
               <p style={{ margin: 0, color: '#64748b', fontSize: 14 }}>Версии появятся после сохранения проекта.</p>
             ) : (
               <div style={{ display: 'grid', gap: 8 }}>
+                <div style={{ padding: 10, borderRadius: 10, background: '#ecfeff', color: '#155e75', fontSize: 13 }}>
+                  Текущий проект публикуется всегда. Отметьте до двух прошлых версий, чтобы клиент сравнил варианты по одной ссылке, затем нажмите «Поделиться с клиентом».
+                </div>
                 {revisions.map((revision, index) => (
                   <div key={revision.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 10, borderRadius: 10, background: index === 0 ? '#f0fdf4' : '#f8fafc', border: '1px solid #e2e8f0' }}>
                     <div><strong>Версия {revision.revisionNumber}</strong>{index === 0 && <span style={{ marginLeft: 6, color: '#047857', fontSize: 12 }}>последняя</span>}<div style={{ marginTop: 2, color: '#64748b', fontSize: 12 }}>{revision.label || 'Без подписи'} · {new Date(revision.createdAt).toLocaleString('ru-RU')}</div></div>
-                    <button type="button" className="ds-btn ds-btn-secondary" onClick={() => handleRestoreRevision(revision)} disabled={restoringRevisionId !== null}>{restoringRevisionId === revision.id ? 'Восстанавливаем…' : 'Восстановить'}</button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      {index > 0 && (
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: sharedRevisionIds.includes(revision.id) ? '#0f766e' : '#475569', fontWeight: sharedRevisionIds.includes(revision.id) ? 700 : 500 }}>
+                          <input type="checkbox" checked={sharedRevisionIds.includes(revision.id)} onChange={() => toggleSharedRevision(revision.id)} />
+                          В сравнение
+                        </label>
+                      )}
+                      <button type="button" className="ds-btn ds-btn-secondary" onClick={() => handleRestoreRevision(revision)} disabled={restoringRevisionId !== null}>{restoringRevisionId === revision.id ? 'Восстанавливаем…' : 'Восстановить'}</button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -912,12 +943,14 @@ export function DesignStudio() {
                 {clientDecisions.map((item) => (
                   <article key={item.id} style={{ padding: 10, borderRadius: 10, background: item.decision === 'approved' ? '#f0fdf4' : '#fffbeb', border: `1px solid ${item.decision === 'approved' ? '#bbf7d0' : '#fde68a'}` }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 12 }}><strong style={{ color: item.decision === 'approved' ? '#047857' : '#b45309' }}>{item.decision === 'approved' ? 'Клиент: концепт подходит' : 'Клиент: нужна доработка'}</strong><time dateTime={item.createdAt} style={{ color: '#64748b' }}>{new Date(item.createdAt).toLocaleString('ru-RU')}</time></div>
+                    {item.revisionLabel && <div style={{ marginTop: 5, color: '#0f766e', fontSize: 12, fontWeight: 700 }}>Вариант: {item.revisionLabel}</div>}
                     <div style={{ marginTop: 4, color: '#475569', fontSize: 13 }}>{item.authorName || 'Гость'}{item.note ? ` · ${item.note}` : ''}</div>
                   </article>
                 ))}
                 {clientComments.map((comment) => (
                   <article key={comment.id} style={{ padding: 10, borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, color: '#64748b', fontSize: 12 }}><strong style={{ color: '#334155' }}>{comment.authorName || 'Гость'}</strong><time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleString('ru-RU')}</time></div>
+                    {comment.revisionLabel && <div style={{ marginTop: 6, color: '#0f766e', fontSize: 12, fontWeight: 700 }}>Вариант: {comment.revisionLabel}</div>}
                     {comment.planPoint && <div style={{ marginTop: 6, color: '#c2410c', fontSize: 12, fontWeight: 700 }}>Метка на плане: {comment.planPoint.x}% × {comment.planPoint.y}%</div>}
                     <p style={{ margin: '7px 0 0', whiteSpace: 'pre-wrap', fontSize: 14 }}>{comment.body}</p>
                   </article>
