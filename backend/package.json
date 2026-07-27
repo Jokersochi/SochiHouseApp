@@ -22,6 +22,7 @@
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.2",
     "pdfkit": "^0.13.0",
+    "prisma": "5.22.0",
     "replicate": "^0.25.2",
     "sharp": "^0.35.3",
     "zod": "^4.3.6"
@@ -33,7 +34,6 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/pdfkit": "^0.17.5",
     "node-fetch": "^3.0.0",
-    "prisma": "^5.22.0",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.4.0"
   }

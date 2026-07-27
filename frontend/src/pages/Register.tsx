@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router'
 
 interface RegisterPageProps {
   onRegister: (email: string, password?: string, name?: string) => Promise<void>

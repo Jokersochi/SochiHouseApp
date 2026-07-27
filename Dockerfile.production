@@ -1,37 +1,51 @@
-FROM node:22-bookworm-slim AS frontend-build
+# syntax=docker/dockerfile:1.7
+
+FROM node:22-bookworm-slim AS backend-base
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends openssl \
+  && rm -rf /var/lib/apt/lists/*
+
+FROM backend-base AS app-build
 
 WORKDIR /frontend
 COPY frontend/package*.json ./
-RUN npm ci
+RUN --mount=type=cache,id=sochi-house-frontend-npm,target=/root/.npm npm ci \
+  --fetch-retries=5 \
+  --fetch-retry-mintimeout=20000 \
+  --fetch-retry-maxtimeout=120000 \
+  --fetch-timeout=600000
 COPY frontend ./
 ARG VITE_API_URL=""
 ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 
-FROM node:22-bookworm-slim AS backend-build
-
 WORKDIR /backend
 COPY backend/package*.json ./
-RUN npm ci --ignore-scripts
+RUN --mount=type=cache,id=sochi-house-backend-npm,target=/root/.npm npm ci --ignore-scripts \
+  --fetch-retries=5 \
+  --fetch-retry-mintimeout=20000 \
+  --fetch-retry-maxtimeout=120000 \
+  --fetch-timeout=600000
 COPY backend/prisma ./prisma
 RUN npx prisma generate
 COPY backend/tsconfig.json ./
 COPY backend/src ./src
 RUN npm run build
+RUN npm prune --omit=dev --ignore-scripts
 
-FROM node:22-bookworm-slim
+FROM backend-base
 
 WORKDIR /app
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
 ENV FRONTEND_DIST_DIR=/app/frontend-dist
 
-COPY backend/package*.json ./
-COPY --from=backend-build /backend/node_modules ./node_modules
+COPY --from=app-build /backend/node_modules ./node_modules
 COPY backend/prisma ./prisma
 COPY backend/scripts ./scripts
-COPY --from=backend-build /backend/dist ./dist
-COPY --from=frontend-build /frontend/dist ./frontend-dist
+COPY --from=app-build /backend/dist ./dist
+COPY --from=app-build /frontend/dist ./frontend-dist
 
 EXPOSE 4000
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router'
 
 interface LoginPageProps {
   onLogin: (email: string, password?: string) => Promise<void>

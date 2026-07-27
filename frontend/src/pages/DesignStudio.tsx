@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 import {
   clamp,
   computePlan,
@@ -507,12 +507,6 @@ export function DesignStudio() {
     }
   }, [user?.email, token])
 
-  useEffect(() => {
-    if (projectFromUrl && user?.email) {
-      setProjectId(projectFromUrl)
-    }
-  }, [projectFromUrl, user?.email])
-
   const currentProjectPayload = (): ProjectPayload => ({
     plotW,
     plotH,
@@ -618,6 +612,35 @@ export function DesignStudio() {
       setSaveLoadError((e as Error).message)
     }
   }
+
+  useEffect(() => {
+    if (!projectFromUrl || !user?.email || !token) return
+
+    let active = true
+    const openProjectFromUrl = async () => {
+      setProjectId(projectFromUrl)
+      setSaveLoadError(null)
+      try {
+        const project = await getProject(projectFromUrl, auth)
+        if (!active) return
+        if (!project) {
+          setSaveLoadError('Проект не найден')
+          return
+        }
+        applyProjectPayload(project.payload)
+        setShareUrl(project.shareToken ? new URL(`/share/${project.shareToken}`, window.location.origin).toString() : null)
+        setSharedRevisionIds(project.sharedRevisionIds || [])
+        await Promise.all([refreshRevisions(projectFromUrl), refreshClientFeedback(projectFromUrl)])
+      } catch (error) {
+        if (active) setSaveLoadError(error instanceof Error ? error.message : 'Не удалось загрузить проект')
+      }
+    }
+
+    openProjectFromUrl()
+    return () => {
+      active = false
+    }
+  }, [projectFromUrl, user?.email, token])
 
   const handleSelectProject = (id: string) => {
     setProjectId(id === '' ? null : id)

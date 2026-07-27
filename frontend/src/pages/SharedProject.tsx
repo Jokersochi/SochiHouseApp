@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router'
 import { createSharedProjectComment, createSharedProjectDecision, getSharedProject, type ProjectFull } from '../api/client'
 import { computePlan, formatMeters, getScale, type Offsets } from '../lib/planCalculations'
 import { assessProjectReadiness, normalizeSiteReadiness, type FacadeOrientation, type SiteProfile } from '../lib/projectReadiness'
