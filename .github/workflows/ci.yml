@@ -37,13 +37,21 @@ jobs:
           cd frontend
           npm ci
       - name: Type-check frontend
+        id: typecheck
+        continue-on-error: true
         run: |
           cd frontend
-          set +e
-          npm run typecheck > /tmp/typecheck.log 2>&1
-          status=$?
-          tail -n 30 /tmp/typecheck.log
-          exit $status
+          npm run typecheck > typecheck.log 2>&1
+      - name: Upload typecheck diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-typecheck
+          path: frontend/typecheck.log
+          if-no-files-found: error
+      - name: Fail on typecheck errors
+        if: steps.typecheck.outcome == 'failure'
+        run: exit 1
       - name: Build frontend
         run: |
           cd frontend
