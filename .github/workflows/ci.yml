@@ -39,7 +39,11 @@ jobs:
       - name: Type-check frontend
         run: |
           cd frontend
-          npm run typecheck
+          set +e
+          npm run typecheck > /tmp/typecheck.log 2>&1
+          status=$?
+          tail -n 30 /tmp/typecheck.log
+          exit $status
       - name: Build frontend
         run: |
           cd frontend
