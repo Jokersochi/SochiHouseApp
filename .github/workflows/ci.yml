@@ -1,9 +1,5 @@
 name: CI
 
-permissions:
-  contents: read
-  pull-requests: write
-
 on:
   push:
     branches: [ main ]
@@ -40,35 +36,10 @@ jobs:
         run: |
           cd frontend
           npm ci
-      - name: Capture frontend typecheck
+      - name: Type-check frontend
         run: |
           cd frontend
-          set +e
-          npm run typecheck > /tmp/typecheck.log 2>&1
-          echo $? > /tmp/typecheck.status
-          exit 0
-      - name: Publish typecheck diagnostics
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          status=$(cat /tmp/typecheck.status)
-          tail -n 40 /tmp/typecheck.log > /tmp/typecheck.tail
-          {
-            echo '### Frontend typecheck diagnostics'
-            echo
-            echo "Exit code: $status"
-            echo
-            echo '```text'
-            cat /tmp/typecheck.tail
-            echo '```'
-          } > /tmp/typecheck-comment.md
-          gh pr comment "$PR_NUMBER" --body-file /tmp/typecheck-comment.md
-      - name: Fail on typecheck errors
-        run: |
-          status=$(cat /tmp/typecheck.status)
-          test "$status" -eq 0
+          npm run typecheck
       - name: Build frontend
         run: |
           cd frontend
